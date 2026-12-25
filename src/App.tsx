@@ -165,9 +165,9 @@ const Login = (props: { onLogin: () => void }) => {
 
     if (waiting)
         return (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '16px', maxWidth: '480px' }}>
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '16px', textAlign: 'center' }}>
                 <h1 style={title}>Concrnt アプリで承認</h1>
-                <p style={label}>アプリが開かなかった場合は、別の端末の Concrnt アプリでこの QR コードを読み取ってください。</p>
+                <p style={{ ...label, maxWidth: '360px' }}>アプリが開かなかった場合は、別の端末の Concrnt アプリでこの QR コードを読み取ってください。</p>
                 <img src={waiting.qr} alt="QR" width={256} height={256} style={{ border: `1px solid ${CssVar.divider}`, borderRadius: '12px' }} />
                 <p style={{ fontSize: '32px', lineHeight: 1.25 }}>{waiting.displayCode}</p>
                 <p style={label}>アプリの同意画面に同じ絵文字が表示されます。</p>
@@ -175,7 +175,7 @@ const Login = (props: { onLogin: () => void }) => {
                     <Button style={btn} variant="outlined" onClick={() => abort?.abort()}>
                         やめる
                     </Button>
-                    <a href={waiting.fragmentUri} style={{ fontSize: '14px' }}>
+                    <a href={waiting.fragmentUri} style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>
                         この端末のアプリで開く
                     </a>
                 </div>
@@ -183,11 +183,7 @@ const Login = (props: { onLogin: () => void }) => {
         )
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '16px', maxWidth: '480px' }}>
-            <h1 style={title}>絵文字パックを作って配る</h1>
-            <p style={{ color: 'var(--text-secondary)' }}>
-                画像をドロップするか、文字を組んで絵文字にします。できたパックは URL ひとつで Concrnt に追加できます。
-            </p>
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '16px' }}>
             {notice && (
                 <p role="alert" style={error}>
                     {notice}
