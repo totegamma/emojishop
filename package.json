@@ -3,20 +3,25 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "packageManager": "pnpm@10.33.0",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "cf workers types && tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
     "deploy": "cf deploy"
   },
   "dependencies": {
+    "@concrnt/auth-client": "^0.1.0",
+    "@concrnt/ui": "^2.0.6",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.2.3",
     "@types/node": "^26.6.12",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",

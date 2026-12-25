@@ -1,32 +1,16 @@
-# React + TypeScript + Vite
+# emojishop
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+concrnt 向けの emojipack を作って公開するサイト。Cloudflare Workers + D1 + R2。
 
-Currently, two official plugins are available:
+- `worker/index.ts` — API と Concrnt ログイン (CIP-17)。公開物は R2 バケット `concrnt-emojis` (`emojis.worldfile.cc`) の
+  `<ccid>/<pack>/emojis.json` と `<ccid>/<pack>/<shortcode>.png` に書き出す
+- `src/` — 画面 (ログイン / パック一覧 / 作成 / 編集)。リサイズと組み文字の描画はブラウザで行い、128x128 の PNG だけを送る
+- `migrations/` — D1 のスキーマ
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+pnpm dev
+pnpm build
+pnpm deploy
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+D1 のマイグレーションは `cf d1 migrations apply <database-id>` (ローカルは `--local`)。database ID は `cloudflare.config.ts` の `bindings.d1` にある。
