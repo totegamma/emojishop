@@ -1,5 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Button, CenterDialog, Confirm, CopyButton, CssVar, Divider, OverlaySurface, Text, TextArea, TextField } from '@concrnt/ui'
+import {
+    Button,
+    CenterDialog,
+    Confirm,
+    CopyButton,
+    CssVar,
+    IconButton,
+    ListItem,
+    OverlaySurface,
+    Popover,
+    Text,
+    TextArea,
+    TextField,
+    useAnchor
+} from '@concrnt/ui'
 import { api, json, toPng128, type Emoji, type Pack } from './api.ts'
 
 const FONTS = ['sans-serif', 'serif', 'monospace', 'cursive']
@@ -7,6 +21,10 @@ const FONTS = ['sans-serif', 'serif', 'monospace', 'cursive']
 export const PackEdit = (props: { id: string; navigate: (to: string) => void; reloadPacks: () => Promise<void> }) => {
     const [pack, setPack] = useState<Pack>()
     const [name, setName] = useState('')
+    const [renaming, setRenaming] = useState(false)
+    const [menuOpen, setMenuOpen] = useState(false)
+    const menuAnchor = useAnchor()
+    const [composing, setComposing] = useState(false)
     const [notice, setNotice] = useState('')
     const [dragging, setDragging] = useState(false)
     const [confirmDelete, setConfirmDelete] = useState(false)
@@ -37,9 +55,6 @@ export const PackEdit = (props: { id: string; navigate: (to: string) => void; re
         void reload()
     }, [reload])
 
-    // canvas は pack の取得後にマウントされる
-    const loaded = pack !== undefined
-
     // 組み文字: 各行を横幅いっぱい・高さ 1/行数 に引き伸ばして描く
     useEffect(() => {
         const ctx = canvasRef.current?.getContext('2d')
@@ -56,7 +71,7 @@ export const PackEdit = (props: { id: string; navigate: (to: string) => void; re
             ctx.setTransform(128 / width, 0, 0, 128 / lines.length / height, 0, (128 / lines.length) * i)
             ctx.fillText(line, m.actualBoundingBoxLeft, m.actualBoundingBoxAscent)
         })
-    }, [text, color, font, loaded])
+    }, [text, color, font])
 
     const upload = (shortcode: string, png: Blob) => api(`${packPath}/emojis/${shortcode}`, { method: 'PUT', body: png })
 
@@ -138,34 +153,70 @@ export const PackEdit = (props: { id: string; navigate: (to: string) => void; re
                     hidden
                     onChange={(e) => uploadIcon(e.target.files?.[0])}
                 />
-                <TextField
-                    value={name}
-                    placeholder="パック名"
-                    onChange={(e) => setName(e.target.value)}
-                    onBlur={() => {
-                        if (name === pack.name) return
-                        api(packPath, json('PATCH', { name })).then(reload, (e: Error) => setNotice(e.message))
-                    }}
-                />
-                <Button variant="outlined" style={{ flexShrink: 0 }} onClick={() => setConfirmDelete(true)}>
-                    削除
-                </Button>
+                {renaming ? (
+                    <TextField
+                        autofocus
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter') e.currentTarget.blur()
+                        }}
+                        onBlur={() => {
+                            setRenaming(false)
+                            if (name === pack.name) return
+                            api(packPath, json('PATCH', { name })).then(reload, (e: Error) => {
+                                setName(pack.name)
+                                setNotice(e.message)
+                            })
+                        }}
+                    />
+                ) : (
+                    <>
+                        <Text variant="h1" style={{ fontSize: '2.2em', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {pack.name}
+                        </Text>
+                        <IconButton title="名前を変更" onClick={() => setRenaming(true)}>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M12 20h9" />
+                                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                            </svg>
+                        </IconButton>
+                        <div style={{ flex: 1 }} />
+                    </>
+                )}
+                <IconButton title="メニュー" style={{ anchorName: menuAnchor, flexShrink: 0 }} onClick={() => setMenuOpen(true)}>
+                    ⋯
+                </IconButton>
+                <Popover open={menuOpen} onClose={() => setMenuOpen(false)} anchor={menuAnchor} style={{ left: 'auto', right: 'anchor(right)' }}>
+                    <ListItem
+                        onClick={() => {
+                            setMenuOpen(false)
+                            setConfirmDelete(true)
+                        }}
+                    >
+                        パックを削除
+                    </ListItem>
+                </Popover>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: CssVar.space(1) }}>
-                <Text variant="caption" style={{ flex: 1 }}>
-                    {pack.url}
-                </Text>
+                <Text variant="caption">{pack.url}</Text>
                 <CopyButton text={pack.url} />
             </div>
 
-            {notice && <Text>{notice}</Text>}
-
-            <Divider />
-
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text variant="h3">絵文字 ({pack.emojis.length}/2000)</Text>
-                <Button onClick={() => fileRef.current?.click()}>画像を追加</Button>
+            <div style={{ display: 'flex', gap: CssVar.space(2) }}>
+                <Button onClick={() => fileRef.current?.click()}>アップロード</Button>
+                <Button
+                    variant="outlined"
+                    onClick={() => {
+                        setText('')
+                        setTextShortcode('')
+                        setNotice('')
+                        setComposing(true)
+                    }}
+                >
+                    組み文字を作成
+                </Button>
                 <input
                     ref={fileRef}
                     type="file"
@@ -178,7 +229,9 @@ export const PackEdit = (props: { id: string; navigate: (to: string) => void; re
                     }}
                 />
             </div>
-            <Text variant="caption">画像をこの画面にドラッグ&ドロップしても追加できます。128x128 に縮小され、ファイル名が shortcode になります</Text>
+
+            {notice && !composing && <Text>{notice}</Text>}
+
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: CssVar.space(2) }}>
                 {pack.emojis.map((emoji) => (
                     <div
@@ -197,50 +250,63 @@ export const PackEdit = (props: { id: string; navigate: (to: string) => void; re
                 ))}
             </div>
 
-            <Divider />
-
-            <Text variant="h3">組み文字を作る</Text>
-            <div style={{ display: 'flex', gap: CssVar.space(4), flexWrap: 'wrap' }}>
-                <canvas
-                    ref={canvasRef}
-                    width={128}
-                    height={128}
-                    style={{ width: '128px', height: '128px', border: `1px solid ${CssVar.divider}`, borderRadius: CssVar.round(1) }}
-                />
-                <div style={{ flex: 1, minWidth: '240px', display: 'flex', flexDirection: 'column', gap: CssVar.space(2) }}>
-                    <TextArea value={text} placeholder={'改行で\n段を分ける'} rows={3} onChange={(e) => setText(e.target.value)} />
-                    <div style={{ display: 'flex', alignItems: 'center', gap: CssVar.space(2) }}>
-                        <input type="color" value={color} onChange={(e) => setColor(e.target.value)} />
-                        <select value={font} onChange={(e) => setFont(e.target.value)}>
-                            {FONTS.map((f) => (
-                                <option key={f}>{f}</option>
-                            ))}
-                        </select>
+            <OverlaySurface open={composing} onClose={() => setComposing(false)}>
+                <CenterDialog onBackdropClick={() => setComposing(false)}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: CssVar.space(3) }}>
+                        <Text variant="h3">組み文字を作成</Text>
+                        <div style={{ display: 'flex', gap: CssVar.space(3) }}>
+                            <canvas
+                                ref={canvasRef}
+                                width={128}
+                                height={128}
+                                style={{
+                                    width: '128px',
+                                    height: '128px',
+                                    flexShrink: 0,
+                                    border: `1px solid ${CssVar.divider}`,
+                                    borderRadius: CssVar.round(1)
+                                }}
+                            />
+                            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: CssVar.space(2) }}>
+                                <TextArea autofocus value={text} placeholder={'改行で\n段を分ける'} rows={3} onChange={(e) => setText(e.target.value)} />
+                                <div style={{ display: 'flex', alignItems: 'center', gap: CssVar.space(2) }}>
+                                    <input type="color" value={color} onChange={(e) => setColor(e.target.value)} />
+                                    <select value={font} onChange={(e) => setFont(e.target.value)}>
+                                        {FONTS.map((f) => (
+                                            <option key={f}>{f}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <Text variant="caption">shortcode (a-z 0-9 _)</Text>
+                        <TextField value={textShortcode} onChange={(e) => setTextShortcode(e.target.value)} />
+                        {notice && <Text>{notice}</Text>}
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: CssVar.space(2) }}>
+                            <Button variant="text" onClick={() => setComposing(false)}>
+                                キャンセル
+                            </Button>
+                            <Button
+                                disabled={text.trim().length === 0 || textShortcode.length === 0}
+                                onClick={() =>
+                                    new Promise<Blob>((resolve) => canvasRef.current!.toBlob((blob) => resolve(blob!), 'image/png'))
+                                        .then((png) => upload(textShortcode, png))
+                                        .then(
+                                            () => {
+                                                setNotice('')
+                                                setComposing(false)
+                                                return reload()
+                                            },
+                                            (e: Error) => setNotice(e.message)
+                                        )
+                                }
+                            >
+                                追加
+                            </Button>
+                        </div>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: CssVar.space(2) }}>
-                        <TextField value={textShortcode} placeholder="shortcode" onChange={(e) => setTextShortcode(e.target.value)} />
-                        <Button
-                            disabled={text.trim().length === 0 || textShortcode.length === 0}
-                            style={{ flexShrink: 0 }}
-                            onClick={() =>
-                                new Promise<Blob>((resolve) => canvasRef.current!.toBlob((blob) => resolve(blob!), 'image/png'))
-                                    .then((png) => upload(textShortcode, png))
-                                    .then(
-                                        () => {
-                                            setNotice('')
-                                            setText('')
-                                            setTextShortcode('')
-                                            return reload()
-                                        },
-                                        (e: Error) => setNotice(e.message)
-                                    )
-                            }
-                        >
-                            追加
-                        </Button>
-                    </div>
-                </div>
-            </div>
+                </CenterDialog>
+            </OverlaySurface>
 
             <OverlaySurface open={selected !== undefined} onClose={() => setSelected(undefined)}>
                 {selected && (
