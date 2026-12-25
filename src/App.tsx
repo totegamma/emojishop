@@ -1,23 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import { runLogin, type LoginStartResponse } from '@concrnt/auth-client/browser'
-import {
-    Avatar,
-    Button,
-    CenterDialog,
-    CopyButton,
-    CssVar,
-    EmojipackCard,
-    List,
-    ListItem,
-    OverlaySurface,
-    Popover,
-    Text,
-    TextField,
-    useAnchor
-} from '@concrnt/ui'
+import { Avatar, Button, CenterDialog, CssVar, EmojipackCard, OverlaySurface, Popover, TextField, useAnchor } from '@concrnt/ui'
+import { ChevronsUpDown, ImagePlus, LayoutGrid, LogOut, Plus } from 'lucide-react'
 import { api, json, toPng128, type Pack } from './api.ts'
+import { CopyUrl } from './CopyUrl.tsx'
 import { PackEdit } from './PackEdit.tsx'
+import { btn, dialog, dialogTitle, error, icon, label, title } from './style.ts'
 
 interface User {
     ccid: string
@@ -66,62 +55,68 @@ export default function App() {
                     position: 'sticky',
                     top: 0,
                     boxSizing: 'border-box',
+                    padding: '12px',
+                    background: 'var(--sidebar)',
                     borderRight: `1px solid ${CssVar.divider}`,
                     display: 'flex',
-                    flexDirection: 'column'
+                    flexDirection: 'column',
+                    gap: '12px'
                 }}
             >
-                <Text variant="h2" style={{ padding: CssVar.space(4) }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', height: '36px', padding: '0 8px', fontSize: '16px', fontWeight: 700 }}>
+                    <img src="/favicon.svg" alt="" width={20} height={20} />
                     emojishop
-                </Text>
+                </div>
                 {user && (
                     <>
-                        <List style={{ flex: 1, overflowY: 'auto' }}>
-                            <ListItem onClick={() => navigate('/')}>
-                                <span style={{ fontWeight: editing ? 400 : 700 }}>絵文字パック</span>
-                            </ListItem>
+                        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                            <button className="row" aria-current={editing ? undefined : 'page'} onClick={() => navigate('/')}>
+                                <div style={{ width: '20px', display: 'flex', justifyContent: 'center' }}>
+                                    <LayoutGrid {...icon} />
+                                </div>
+                                <span>絵文字パック</span>
+                            </button>
                             {packs.map((pack) => (
-                                <ListItem
+                                <button
                                     key={pack.id}
-                                    dense
+                                    className="row"
+                                    aria-current={editing === pack.id ? 'page' : undefined}
                                     onClick={() => navigate(`/edit/${pack.id}`)}
-                                    icon={<img src={pack.iconURL} alt="" width={20} height={20} />}
                                 >
-                                    <span style={{ fontWeight: editing === pack.id ? 700 : 400 }}>{pack.name}</span>
-                                </ListItem>
+                                    <img src={pack.iconURL} alt="" width={20} height={20} style={{ borderRadius: '4px' }} />
+                                    <span>{pack.name}</span>
+                                </button>
                             ))}
-                        </List>
-                        <ListItem
-                            onClick={() => setUserMenuOpen(true)}
-                            style={{ anchorName: userMenuAnchor, padding: CssVar.space(3), gap: CssVar.space(3) }}
-                            icon={<Avatar ccid={user.ccid} src={user.picture ?? undefined} style={{ width: '32px', height: '32px' }} />}
+                        </div>
+                        <button className="row" style={{ height: '44px', anchorName: userMenuAnchor }} onClick={() => setUserMenuOpen(true)}>
+                            <div style={{ width: '28px', height: '28px', borderRadius: '50%', overflow: 'hidden' }}>
+                                <Avatar ccid={user.ccid} src={user.picture ?? undefined} style={{ width: '28px', height: '28px' }} />
+                            </div>
+                            <span>{user.name ?? user.ccid}</span>
+                            <ChevronsUpDown {...icon} />
+                        </button>
+                        <Popover
+                            open={userMenuOpen}
+                            onClose={() => setUserMenuOpen(false)}
+                            anchor={userMenuAnchor}
+                            style={{ width: '216px', boxSizing: 'border-box', borderRadius: '12px', boxShadow: '0 8px 24px rgb(0 0 0 / 0.06)' }}
                         >
-                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name ?? user.ccid}</span>
-                        </ListItem>
-                        <Popover open={userMenuOpen} onClose={() => setUserMenuOpen(false)} anchor={userMenuAnchor}>
-                            <ListItem
+                            <button
+                                className="row"
                                 onClick={async () => {
                                     setUserMenuOpen(false)
                                     await api('/api/logout', { method: 'POST' })
                                     setUser(null)
                                 }}
                             >
-                                ログアウト
-                            </ListItem>
+                                <LogOut {...icon} />
+                                <span>ログアウト</span>
+                            </button>
                         </Popover>
                     </>
                 )}
             </div>
-            <div
-                style={{
-                    flex: 1,
-                    minWidth: 0,
-                    padding: CssVar.space(6),
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: CssVar.space(4)
-                }}
-            >
+            <div style={{ flex: 1, minWidth: 0, padding: '32px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
                 {!user ? (
                     <Login onLogin={() => api<User>('/api/me').then(setUser)} />
                 ) : editing ? (
@@ -170,25 +165,37 @@ const Login = (props: { onLogin: () => void }) => {
 
     if (waiting)
         return (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: CssVar.space(3) }}>
-                <Text variant="h2">Concrnt アプリで承認してください</Text>
-                <Text variant="caption">アプリが開かなかった場合は、別の端末の Concrnt アプリでこの QR コードを読み取ってください</Text>
-                <img src={waiting.qr} alt="QR" width={256} height={256} />
-                <Text style={{ fontSize: '2rem' }}>{waiting.displayCode}</Text>
-                <Text variant="caption">アプリの同意画面に同じ絵文字が表示されます</Text>
-                <a href={waiting.fragmentUri}>この端末のアプリで開く</a>
-                <Button variant="outlined" onClick={() => abort?.abort()}>
-                    やめる
-                </Button>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '16px', maxWidth: '480px' }}>
+                <h1 style={title}>Concrnt アプリで承認</h1>
+                <p style={label}>アプリが開かなかった場合は、別の端末の Concrnt アプリでこの QR コードを読み取ってください。</p>
+                <img src={waiting.qr} alt="QR" width={256} height={256} style={{ border: `1px solid ${CssVar.divider}`, borderRadius: '12px' }} />
+                <p style={{ fontSize: '32px', lineHeight: 1.25 }}>{waiting.displayCode}</p>
+                <p style={label}>アプリの同意画面に同じ絵文字が表示されます。</p>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                    <Button style={btn} variant="outlined" onClick={() => abort?.abort()}>
+                        やめる
+                    </Button>
+                    <a href={waiting.fragmentUri} style={{ fontSize: '14px' }}>
+                        この端末のアプリで開く
+                    </a>
+                </div>
             </div>
         )
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: CssVar.space(3) }}>
-            <Text variant="h2">ログイン</Text>
-            <Text>Concrnt 向けの絵文字パックを作って公開できます</Text>
-            {notice && <Text>{notice}</Text>}
-            <Button onClick={() => void login()}>Concrnt でログイン</Button>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '16px', maxWidth: '480px' }}>
+            <h1 style={title}>絵文字パックを作って配る</h1>
+            <p style={{ color: 'var(--text-secondary)' }}>
+                画像をドロップするか、文字を組んで絵文字にします。できたパックは URL ひとつで Concrnt に追加できます。
+            </p>
+            {notice && (
+                <p role="alert" style={error}>
+                    {notice}
+                </p>
+            )}
+            <Button style={btn} onClick={() => void login()}>
+                Concrnt でログイン
+            </Button>
         </div>
     )
 }
@@ -212,8 +219,9 @@ const PackList = (props: { packs: Pack[]; navigate: (to: string) => void; reload
     return (
         <>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text variant="h2">絵文字パック</Text>
+                <h1 style={title}>絵文字パック</h1>
                 <Button
+                    style={btn}
                     disabled={props.packs.length >= 30}
                     onClick={() => {
                         setId(String(Math.floor(Date.now() / 1000)))
@@ -224,21 +232,18 @@ const PackList = (props: { packs: Pack[]; navigate: (to: string) => void; reload
                         setCreating(true)
                     }}
                 >
+                    <Plus {...icon} />
                     新規作成
                 </Button>
             </div>
-            {props.packs.length === 0 && <Text variant="caption">まだパックがありません</Text>}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: CssVar.space(3) }}>
+            {props.packs.length === 0 && <p style={{ color: 'var(--text-muted)' }}>まだパックがありません</p>}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '12px' }}>
                 {props.packs.map((pack) => (
                     <div key={pack.id} style={{ cursor: 'pointer', minWidth: 0 }}>
                         <EmojipackCard
                             pack={pack}
                             onClick={() => props.navigate(`/edit/${pack.id}`)}
-                            action={
-                                <div onClick={(e) => e.stopPropagation()}>
-                                    <CopyButton text={pack.url} />
-                                </div>
-                            }
+                            action={<CopyUrl url={pack.url} />}
                         />
                     </div>
                 ))}
@@ -246,19 +251,20 @@ const PackList = (props: { packs: Pack[]; navigate: (to: string) => void; reload
 
             <OverlaySurface open={creating} onClose={() => setCreating(false)}>
                 <CenterDialog onBackdropClick={() => setCreating(false)}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: CssVar.space(3) }}>
-                        <Text variant="h3">絵文字パックを作成</Text>
-                        <div style={{ display: 'flex', gap: CssVar.space(3) }}>
+                    <div style={dialog}>
+                        <h2 style={dialogTitle}>絵文字パックを作成</h2>
+                        <div style={{ display: 'flex', gap: '16px' }}>
                             <div
+                                className="sheet"
+                                title="アイコンを選ぶ"
                                 style={{
                                     width: '96px',
                                     height: '96px',
                                     flexShrink: 0,
-                                    border: `1px dashed ${CssVar.divider}`,
-                                    borderRadius: CssVar.round(2),
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
+                                    color: 'var(--text-muted)',
                                     cursor: 'pointer',
                                     overflow: 'hidden'
                                 }}
@@ -269,7 +275,7 @@ const PackList = (props: { packs: Pack[]; navigate: (to: string) => void; reload
                                     void pickIcon(e.dataTransfer.files[0])
                                 }}
                             >
-                                {iconPreview ? <img src={iconPreview} alt="" width={96} height={96} /> : <Text variant="caption">アイコン</Text>}
+                                {iconPreview ? <img src={iconPreview} alt="" width={96} height={96} /> : <ImagePlus size={24} strokeWidth={1.5} />}
                             </div>
                             <input
                                 ref={fileRef}
@@ -278,25 +284,32 @@ const PackList = (props: { packs: Pack[]; navigate: (to: string) => void; reload
                                 hidden
                                 onChange={(e) => void pickIcon(e.target.files?.[0])}
                             />
-                            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: CssVar.space(2) }}>
-                                <Text variant="caption">パック名</Text>
+                            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                <p style={label}>パック名</p>
                                 <TextField autofocus value={name} onChange={(e) => setName(e.target.value)} />
                                 <details>
-                                    <summary style={{ cursor: 'pointer', fontSize: '0.875em' }}>高度な設定</summary>
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: CssVar.space(2), paddingTop: CssVar.space(2) }}>
-                                        <Text variant="caption">ID (a-z 0-9 _)</Text>
-                                        <TextField value={id} onChange={(e) => setId(e.target.value)} />
-                                        <Text variant="caption">ID はパックの URL に入り、後から変更できません</Text>
+                                    <summary style={{ ...label, cursor: 'pointer' }}>高度な設定</summary>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '8px' }}>
+                                        <p style={label}>ID</p>
+                                        <div className="mono">
+                                            <TextField value={id} onChange={(e) => setId(e.target.value)} />
+                                        </div>
+                                        <p style={label}>a-z 0-9 _ が使えます。パックの URL に入り、後から変更できません。</p>
                                     </div>
                                 </details>
                             </div>
                         </div>
-                        {notice && <Text>{notice}</Text>}
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: CssVar.space(2) }}>
-                            <Button variant="text" onClick={() => setCreating(false)}>
+                        {notice && (
+                            <p role="alert" style={error}>
+                                {notice}
+                            </p>
+                        )}
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                            <Button style={btn} variant="text" onClick={() => setCreating(false)}>
                                 キャンセル
                             </Button>
                             <Button
+                                style={btn}
                                 disabled={id.length === 0 || name.length === 0}
                                 onClick={() =>
                                     api('/api/packs', json('POST', { id, name }))

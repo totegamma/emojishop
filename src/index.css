@@ -1,3 +1,13 @@
+:root {
+  --sidebar: #fafafa;
+  --raised: #f0f0f1;
+  --text-secondary: #525252;
+  --text-muted: #737373;
+  --negative: #dc2626;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 html,
 body,
 #root {
@@ -6,13 +16,155 @@ body,
 }
 
 body {
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Zen Kaku Gothic New', sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  line-break: strict;
   background: var(--content-background);
   color: var(--content-text);
+}
+
+input,
+textarea,
+select,
+button {
+  font-family: inherit;
 }
 
 h1,
 h2,
 p {
   margin: 0;
+}
+
+.mono,
+.mono input {
+  font-family: var(--mono);
+}
+
+/* サイドバーとメニューの行 */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 36px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--ease),
+    color 140ms var(--ease);
+}
+
+.row:hover,
+.row[aria-current='page'] {
+  background: var(--raised);
+  color: var(--content-text);
+}
+
+.row[aria-current='page'] {
+  font-weight: 500;
+}
+
+.row > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row > :not(span) {
+  flex-shrink: 0;
+}
+
+/* シール台紙: 透過が分かる方眼 */
+.sheet {
+  background: repeating-conic-gradient(var(--raised) 0 25%, #ffffff 0 50%) 0 0 / 16px 16px;
+  border: 1px solid var(--divider);
+  border-radius: 12px;
+  transition: border-color 140ms var(--ease);
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tile .sheet {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+}
+
+.tile:hover .sheet {
+  border-color: var(--text-muted);
+}
+
+.tile:hover {
+  color: var(--content-text);
+}
+
+.tile > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row:focus-visible,
+.tile:focus-visible,
+.field:focus-visible,
+.swatch:focus-visible {
+  outline: 2px solid var(--ui-background);
+  outline-offset: 2px;
+}
+
+.field {
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--divider);
+  border-radius: 8px;
+  background: var(--content-background);
+  color: var(--content-text);
+  font-size: 14px;
+}
+
+.swatch {
+  appearance: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--divider);
+  border-radius: 8px;
+  background: none;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.swatch::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.swatch::-webkit-color-swatch,
+.swatch::-moz-color-swatch {
+  border: none;
 }
