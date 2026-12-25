@@ -92,8 +92,8 @@ export const PackEdit = (props: { id: string; navigate: (to: string) => void; re
                     .toLowerCase()
                     .replace(/[^a-z0-9_]/g, '_')
                     .slice(0, 64)
-                // GIF は canvas を通すと静止画になり、SVG はラスタライズされるので、そのまま送る
-                await upload(shortcode, file.type === 'image/gif' || file.type === 'image/svg+xml' ? file : await toPng128(file))
+                // GIF と WebP は canvas を通すと静止画になり、SVG はラスタライズされるので、そのまま送る
+                await upload(shortcode, ['image/gif', 'image/webp', 'image/svg+xml'].includes(file.type) ? file : await toPng128(file))
             } catch (e) {
                 failed.push(`${file.name}: ${(e as Error).message}`)
             }

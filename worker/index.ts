@@ -8,8 +8,8 @@ const MAX_IMAGE_BYTES = 256 * 1024
 const PACK_ID = /^[a-z0-9_]{1,32}$/
 const SHORTCODE = /^[a-z0-9_]{1,64}$/
 
-// GIF と SVG は中身を見ず、容量だけ確かめる
-const EXT: Record<string, string> = { 'image/png': 'png', 'image/gif': 'gif', 'image/svg+xml': 'svg' }
+// PNG 以外は中身を見ず、容量だけ確かめる
+const EXT: Record<string, string> = { 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg' }
 
 const CORS = { 'Access-Control-Allow-Origin': '*' }
 
@@ -252,7 +252,7 @@ export default {
             if (!SHORTCODE.test(shortcode)) return error(400, 'shortcode は a-z 0-9 _ の 1〜64 文字で指定してください')
             const type = request.headers.get('Content-Type') ?? ''
             const ext = EXT[type]
-            if (!ext) return error(400, 'PNG・GIF・SVG だけアップロードできます')
+            if (!ext) return error(400, 'PNG・GIF・WebP・SVG だけアップロードできます')
             const body = await request.arrayBuffer()
             if (body.byteLength > MAX_IMAGE_BYTES) return error(400, '画像は 256KB 以下にしてください')
             if (ext === 'png' && !isPng128(body)) return error(400, 'PNG は 128x128 にしてください')
