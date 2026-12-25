@@ -7,6 +7,7 @@ import { btn, dialog, dialogTitle, error, icon, label, title } from './style.ts'
 
 // index.html の Google Fonts と揃える
 const FONTS = [
+    { family: 'M PLUS 1p', weight: 800, label: 'M PLUS 1p' },
     { family: 'Zen Kaku Gothic New', weight: 700, label: 'ゴシック' },
     { family: 'M PLUS Rounded 1c', weight: 800, label: '丸ゴシック' },
     { family: 'Shippori Mincho B1', weight: 800, label: '明朝' },
