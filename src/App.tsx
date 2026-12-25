@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import { runLogin, type LoginStartResponse } from '@concrnt/auth-client/browser'
-import { Button, CenterDialog, CssVar, EmojipackCard, List, ListItem, OverlaySurface, Text, TextField } from '@concrnt/ui'
-import { api, json, toPng128, type PackSummary } from './api.ts'
+import { Button, CenterDialog, CopyButton, CssVar, EmojipackCard, List, ListItem, OverlaySurface, Text, TextField } from '@concrnt/ui'
+import { api, json, toPng128, type Pack } from './api.ts'
 import { PackEdit } from './PackEdit.tsx'
 
 type LoginStatus = { status: 'pending' } | { status: 'denied' } | { status: 'ok' }
@@ -10,9 +10,9 @@ type LoginStatus = { status: 'pending' } | { status: 'denied' } | { status: 'ok'
 export default function App() {
     const [ccid, setCcid] = useState<string | null | undefined>(undefined) // undefined = 取得中
     const [path, setPath] = useState(location.pathname)
-    const [packs, setPacks] = useState<PackSummary[]>([])
+    const [packs, setPacks] = useState<Pack[]>([])
 
-    const reloadPacks = useCallback(() => api<PackSummary[]>('/api/packs').then(setPacks), [])
+    const reloadPacks = useCallback(() => api<Pack[]>('/api/packs').then(setPacks), [])
 
     useEffect(() => {
         api<{ ccid: string }>('/api/me').then(
@@ -170,7 +170,7 @@ const Login = (props: { onLogin: () => void }) => {
     )
 }
 
-const PackList = (props: { packs: PackSummary[]; navigate: (to: string) => void; reloadPacks: () => Promise<void> }) => {
+const PackList = (props: { packs: Pack[]; navigate: (to: string) => void; reloadPacks: () => Promise<void> }) => {
     const [creating, setCreating] = useState(false)
     const [id, setId] = useState('')
     const [name, setName] = useState('')
@@ -211,7 +211,11 @@ const PackList = (props: { packs: PackSummary[]; navigate: (to: string) => void;
                         <EmojipackCard
                             pack={pack}
                             onClick={() => props.navigate(`/edit/${pack.id}`)}
-                            action={<Text variant="caption">{pack.count} 個</Text>}
+                            action={
+                                <div onClick={(e) => e.stopPropagation()}>
+                                    <CopyButton text={pack.url} />
+                                </div>
+                            }
                         />
                     </div>
                 ))}

@@ -149,12 +149,8 @@ export default {
 
         if (path === '/api/packs') {
             if (method === 'GET') {
-                const [packs, previews] = await db.batch<{ id: string; name: string; icon: number; count: number } & { pack_id: string; shortcode: string }>([
-                    db
-                        .prepare(
-                            'SELECT id, name, icon, (SELECT COUNT(*) FROM emoji WHERE owner = pack.owner AND pack_id = pack.id) AS count FROM pack WHERE owner = ? ORDER BY rowid'
-                        )
-                        .bind(ccid),
+                const [packs, previews] = await db.batch<{ id: string; name: string; icon: number } & { pack_id: string; shortcode: string }>([
+                    db.prepare('SELECT id, name, icon FROM pack WHERE owner = ? ORDER BY rowid').bind(ccid),
                     db
                         .prepare(
                             `SELECT pack_id, shortcode FROM (
@@ -168,7 +164,13 @@ export default {
                         const emojis = previews.results
                             .filter((e) => e.pack_id === p.id)
                             .map((e) => ({ shortcode: e.shortcode, imageURL: imageURL(p.id, e.shortcode) }))
-                        return { id: p.id, name: p.name, count: p.count, iconURL: iconURL(p.id, p.icon, emojis[0]), emojis }
+                        return {
+                            id: p.id,
+                            name: p.name,
+                            url: `${env.PUBLIC_BASE}/${ccid}/${p.id}/emojis.json`,
+                            iconURL: iconURL(p.id, p.icon, emojis[0]),
+                            emojis
+                        }
                     })
                 )
             }

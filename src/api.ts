@@ -3,14 +3,7 @@ export interface Emoji {
     imageURL: string
 }
 
-export interface PackSummary {
-    id: string
-    name: string
-    iconURL: string
-    count: number
-    emojis: Emoji[]
-}
-
+// 一覧では emojis は先頭 8 個だけ
 export interface Pack {
     id: string
     name: string
