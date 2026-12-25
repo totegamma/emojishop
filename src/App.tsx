@@ -1,39 +1,58 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import { runLogin, type LoginStartResponse } from '@concrnt/auth-client/browser'
-import { Button, CenterDialog, CopyButton, CssVar, EmojipackCard, List, ListItem, OverlaySurface, Text, TextField } from '@concrnt/ui'
+import {
+    Avatar,
+    Button,
+    CenterDialog,
+    CopyButton,
+    CssVar,
+    EmojipackCard,
+    List,
+    ListItem,
+    OverlaySurface,
+    Popover,
+    Text,
+    TextField,
+    useAnchor
+} from '@concrnt/ui'
 import { api, json, toPng128, type Pack } from './api.ts'
 import { PackEdit } from './PackEdit.tsx'
+
+interface User {
+    ccid: string
+    name: string | null
+    picture: string | null
+}
 
 type LoginStatus = { status: 'pending' } | { status: 'denied' } | { status: 'ok' }
 
 export default function App() {
-    const [ccid, setCcid] = useState<string | null | undefined>(undefined) // undefined = 取得中
+    const [user, setUser] = useState<User | null | undefined>(undefined) // undefined = 取得中
+    const [userMenuOpen, setUserMenuOpen] = useState(false)
+    const userMenuAnchor = useAnchor()
     const [path, setPath] = useState(location.pathname)
     const [packs, setPacks] = useState<Pack[]>([])
 
     const reloadPacks = useCallback(() => api<Pack[]>('/api/packs').then(setPacks), [])
 
     useEffect(() => {
-        api<{ ccid: string }>('/api/me').then(
-            (me) => setCcid(me.ccid),
-            () => setCcid(null)
-        )
+        api<User>('/api/me').then(setUser, () => setUser(null))
         const onPopState = () => setPath(location.pathname)
         window.addEventListener('popstate', onPopState)
         return () => window.removeEventListener('popstate', onPopState)
     }, [])
 
     useEffect(() => {
-        if (ccid) void reloadPacks()
-    }, [ccid, reloadPacks])
+        if (user) void reloadPacks()
+    }, [user, reloadPacks])
 
     const navigate = (to: string) => {
         history.pushState(null, '', to)
         setPath(to)
     }
 
-    if (ccid === undefined) return null
+    if (user === undefined) return null
 
     const editing = path.startsWith('/edit/') ? path.slice('/edit/'.length) : undefined
 
@@ -55,7 +74,7 @@ export default function App() {
                 <Text variant="h2" style={{ padding: CssVar.space(4) }}>
                     emojishop
                 </Text>
-                {ccid && (
+                {user && (
                     <>
                         <List style={{ flex: 1, overflowY: 'auto' }}>
                             <ListItem onClick={() => navigate('/')}>
@@ -72,20 +91,24 @@ export default function App() {
                                 </ListItem>
                             ))}
                         </List>
-                        <div style={{ padding: CssVar.space(4), display: 'flex', flexDirection: 'column', gap: CssVar.space(2) }}>
-                            <Text variant="caption" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                {ccid}
-                            </Text>
-                            <Button
-                                variant="outlined"
+                        <ListItem
+                            onClick={() => setUserMenuOpen(true)}
+                            style={{ anchorName: userMenuAnchor, padding: CssVar.space(3), gap: CssVar.space(3) }}
+                            icon={<Avatar ccid={user.ccid} src={user.picture ?? undefined} style={{ width: '32px', height: '32px' }} />}
+                        >
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name ?? user.ccid}</span>
+                        </ListItem>
+                        <Popover open={userMenuOpen} onClose={() => setUserMenuOpen(false)} anchor={userMenuAnchor}>
+                            <ListItem
                                 onClick={async () => {
+                                    setUserMenuOpen(false)
                                     await api('/api/logout', { method: 'POST' })
-                                    setCcid(null)
+                                    setUser(null)
                                 }}
                             >
                                 ログアウト
-                            </Button>
-                        </div>
+                            </ListItem>
+                        </Popover>
                     </>
                 )}
             </div>
@@ -99,8 +122,8 @@ export default function App() {
                     gap: CssVar.space(4)
                 }}
             >
-                {!ccid ? (
-                    <Login onLogin={() => api<{ ccid: string }>('/api/me').then((me) => setCcid(me.ccid))} />
+                {!user ? (
+                    <Login onLogin={() => api<User>('/api/me').then(setUser)} />
                 ) : editing ? (
                     <PackEdit key={editing} id={editing} navigate={navigate} reloadPacks={reloadPacks} />
                 ) : (
@@ -189,7 +212,7 @@ const PackList = (props: { packs: Pack[]; navigate: (to: string) => void; reload
     return (
         <>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text variant="h2">絵文字パック ({props.packs.length}/30)</Text>
+                <Text variant="h2">絵文字パック</Text>
                 <Button
                     disabled={props.packs.length >= 30}
                     onClick={() => {

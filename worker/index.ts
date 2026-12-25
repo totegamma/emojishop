@@ -43,7 +43,6 @@ export default {
         // ログイン (CIP-17)
         const auth = new ConcrntAuth({
             origin: url.origin,
-            scope: '',
             store: {
                 put: async (key, value, expiresAt) => {
                     await db.batch([
@@ -69,7 +68,9 @@ export default {
             const token = crypto.randomUUID()
             await db.batch([
                 db.prepare('DELETE FROM login_session WHERE expires_at <= ?').bind(now),
-                db.prepare('INSERT INTO login_session (token, ccid, expires_at) VALUES (?, ?, ?)').bind(token, result.claims.sub, now + SESSION_TTL)
+                db
+                    .prepare('INSERT INTO login_session (token, ccid, name, picture, expires_at) VALUES (?, ?, ?, ?, ?)')
+                    .bind(token, result.claims.sub, result.claims.name ?? null, result.claims.picture ?? null, now + SESSION_TTL)
             ])
             return Response.json(
                 { status: 'ok', callbackURL: '/' },
@@ -109,12 +110,15 @@ export default {
         // ここから先はログイン必須
         const sid = request.headers.get('Cookie')?.match(/(?:^|; )sid=([^;]+)/)?.[1]
         const session = sid
-            ? await db.prepare('SELECT ccid FROM login_session WHERE token = ? AND expires_at > ?').bind(sid, now).first<{ ccid: string }>()
+            ? await db
+                  .prepare('SELECT ccid, name, picture FROM login_session WHERE token = ? AND expires_at > ?')
+                  .bind(sid, now)
+                  .first<{ ccid: string; name: string | null; picture: string | null }>()
             : null
         if (!session) return error(401, 'not logged in')
         const ccid = session.ccid
 
-        if (method === 'GET' && path === '/api/me') return Response.json({ ccid })
+        if (method === 'GET' && path === '/api/me') return Response.json(session)
 
         if (method === 'POST' && path === '/api/logout') {
             await db.prepare('DELETE FROM login_session WHERE token = ?').bind(sid).run()

@@ -199,15 +199,16 @@ export const PackEdit = (props: { id: string; navigate: (to: string) => void; re
                 </Popover>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: CssVar.space(1) }}>
-                <Text variant="caption">{pack.url}</Text>
+            <div style={{ display: 'flex', alignItems: 'center', gap: CssVar.space(2) }}>
+                <Text variant="caption" style={{ minWidth: 0 }}>
+                    {pack.url}
+                </Text>
                 <CopyButton text={pack.url} />
-            </div>
-
-            <div style={{ display: 'flex', gap: CssVar.space(2) }}>
-                <Button onClick={() => fileRef.current?.click()}>アップロード</Button>
+                <div style={{ flex: 1 }} />
+                <Button style={{ flexShrink: 0 }} onClick={() => fileRef.current?.click()}>アップロード</Button>
                 <Button
                     variant="outlined"
+                    style={{ flexShrink: 0 }}
                     onClick={() => {
                         setText('')
                         setTextShortcode('')
