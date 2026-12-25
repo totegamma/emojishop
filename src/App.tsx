@@ -252,9 +252,16 @@ const PackList = (props: { packs: PackSummary[]; navigate: (to: string) => void;
                                 }}
                             />
                             <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: CssVar.space(2) }}>
-                                <TextField autofocus value={name} placeholder="パック名" onChange={(e) => setName(e.target.value)} />
-                                <TextField value={id} placeholder="ID (a-z 0-9 _)" onChange={(e) => setId(e.target.value)} />
-                                <Text variant="caption">ID はパックの URL に入り、後から変更できません</Text>
+                                <Text variant="caption">パック名</Text>
+                                <TextField autofocus value={name} onChange={(e) => setName(e.target.value)} />
+                                <details>
+                                    <summary style={{ cursor: 'pointer', fontSize: '0.875em' }}>高度な設定</summary>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: CssVar.space(2), paddingTop: CssVar.space(2) }}>
+                                        <Text variant="caption">ID (a-z 0-9 _)</Text>
+                                        <TextField value={id} onChange={(e) => setId(e.target.value)} />
+                                        <Text variant="caption">ID はパックの URL に入り、後から変更できません</Text>
+                                    </div>
+                                </details>
                             </div>
                         </div>
                         {notice && <Text>{notice}</Text>}
