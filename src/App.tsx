@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import { runLogin, type LoginStartResponse } from '@concrnt/auth-client/browser'
-import { Button, CssVar, EmojipackCard, Text, TextField } from '@concrnt/ui'
-import { api, json, type Pack } from './api.ts'
+import { Button, CenterDialog, CssVar, EmojipackCard, List, ListItem, OverlaySurface, Text, TextField } from '@concrnt/ui'
+import { api, json, toPng128, type PackSummary } from './api.ts'
 import { PackEdit } from './PackEdit.tsx'
 
 type LoginStatus = { status: 'pending' } | { status: 'denied' } | { status: 'ok' }
@@ -10,6 +10,9 @@ type LoginStatus = { status: 'pending' } | { status: 'denied' } | { status: 'ok'
 export default function App() {
     const [ccid, setCcid] = useState<string | null | undefined>(undefined) // undefined = 取得中
     const [path, setPath] = useState(location.pathname)
+    const [packs, setPacks] = useState<PackSummary[]>([])
+
+    const reloadPacks = useCallback(() => api<PackSummary[]>('/api/packs').then(setPacks), [])
 
     useEffect(() => {
         api<{ ccid: string }>('/api/me').then(
@@ -21,6 +24,10 @@ export default function App() {
         return () => window.removeEventListener('popstate', onPopState)
     }, [])
 
+    useEffect(() => {
+        if (ccid) void reloadPacks()
+    }, [ccid, reloadPacks])
+
     const navigate = (to: string) => {
         history.pushState(null, '', to)
         setPath(to)
@@ -28,39 +35,71 @@ export default function App() {
 
     if (ccid === undefined) return null
 
+    const editing = path.startsWith('/edit/') ? path.slice('/edit/'.length) : undefined
+
     return (
-        <div
-            style={{
-                maxWidth: '960px',
-                margin: '0 auto',
-                padding: CssVar.space(4),
-                boxSizing: 'border-box',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: CssVar.space(4)
-            }}
-        >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: CssVar.backdropText }}>
-                <Text variant="h1">emojishop</Text>
+        <div style={{ display: 'flex', minHeight: '100dvh' }}>
+            <div
+                style={{
+                    width: '240px',
+                    flexShrink: 0,
+                    height: '100dvh',
+                    position: 'sticky',
+                    top: 0,
+                    boxSizing: 'border-box',
+                    borderRight: `1px solid ${CssVar.divider}`,
+                    display: 'flex',
+                    flexDirection: 'column'
+                }}
+            >
+                <Text variant="h2" style={{ padding: CssVar.space(4) }}>
+                    emojishop
+                </Text>
                 {ccid && (
-                    <Button
-                        variant="text"
-                        style={{ color: CssVar.backdropText }}
-                        onClick={async () => {
-                            await api('/api/logout', { method: 'POST' })
-                            setCcid(null)
-                        }}
-                    >
-                        ログアウト
-                    </Button>
+                    <>
+                        <List style={{ flex: 1, overflowY: 'auto' }}>
+                            <ListItem onClick={() => navigate('/')}>
+                                <span style={{ fontWeight: editing ? 400 : 700 }}>絵文字パック</span>
+                            </ListItem>
+                            {packs.map((pack) => (
+                                <ListItem
+                                    key={pack.id}
+                                    dense
+                                    onClick={() => navigate(`/edit/${pack.id}`)}
+                                    icon={
+                                        pack.iconURL ? (
+                                            <img src={pack.iconURL} alt="" width={20} height={20} />
+                                        ) : (
+                                            <div style={{ width: '20px', height: '20px' }} />
+                                        )
+                                    }
+                                >
+                                    <span style={{ fontWeight: editing === pack.id ? 700 : 400 }}>{pack.name}</span>
+                                </ListItem>
+                            ))}
+                        </List>
+                        <div style={{ padding: CssVar.space(4), display: 'flex', flexDirection: 'column', gap: CssVar.space(2) }}>
+                            <Text variant="caption" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {ccid}
+                            </Text>
+                            <Button
+                                variant="outlined"
+                                onClick={async () => {
+                                    await api('/api/logout', { method: 'POST' })
+                                    setCcid(null)
+                                }}
+                            >
+                                ログアウト
+                            </Button>
+                        </div>
+                    </>
                 )}
             </div>
             <div
                 style={{
-                    backgroundColor: CssVar.contentBackground,
-                    color: CssVar.contentText,
-                    borderRadius: CssVar.round(2),
-                    padding: CssVar.space(4),
+                    flex: 1,
+                    minWidth: 0,
+                    padding: CssVar.space(6),
                     display: 'flex',
                     flexDirection: 'column',
                     gap: CssVar.space(4)
@@ -68,12 +107,10 @@ export default function App() {
             >
                 {!ccid ? (
                     <Login onLogin={() => api<{ ccid: string }>('/api/me').then((me) => setCcid(me.ccid))} />
-                ) : path === '/new' ? (
-                    <PackCreate navigate={navigate} />
-                ) : path.startsWith('/edit/') ? (
-                    <PackEdit id={path.slice('/edit/'.length)} navigate={navigate} />
+                ) : editing ? (
+                    <PackEdit key={editing} id={editing} navigate={navigate} reloadPacks={reloadPacks} />
                 ) : (
-                    <PackList navigate={navigate} />
+                    <PackList packs={packs} navigate={navigate} reloadPacks={reloadPacks} />
                 )}
             </div>
         </div>
@@ -116,7 +153,7 @@ const Login = (props: { onLogin: () => void }) => {
 
     if (waiting)
         return (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: CssVar.space(3) }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: CssVar.space(3) }}>
                 <Text variant="h2">Concrnt アプリで承認してください</Text>
                 <Text variant="caption">アプリが開かなかった場合は、別の端末の Concrnt アプリでこの QR コードを読み取ってください</Text>
                 <img src={waiting.qr} alt="QR" width={256} height={256} />
@@ -130,7 +167,8 @@ const Login = (props: { onLogin: () => void }) => {
         )
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: CssVar.space(3) }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: CssVar.space(3) }}>
+            <Text variant="h2">ログイン</Text>
             <Text>Concrnt 向けの絵文字パックを作って公開できます</Text>
             {notice && <Text>{notice}</Text>}
             <Button onClick={() => void login()}>Concrnt でログイン</Button>
@@ -138,65 +176,110 @@ const Login = (props: { onLogin: () => void }) => {
     )
 }
 
-const PackList = (props: { navigate: (to: string) => void }) => {
-    const [packs, setPacks] = useState<(Omit<Pack, 'url'> & { count: number; iconURL: string })[]>()
-
-    useEffect(() => {
-        void api<(Omit<Pack, 'url'> & { count: number; iconURL: string })[]>('/api/packs').then(setPacks)
-    }, [])
-
-    if (!packs) return null
+const PackList = (props: { packs: PackSummary[]; navigate: (to: string) => void; reloadPacks: () => Promise<void> }) => {
+    const [creating, setCreating] = useState(false)
+    const [id, setId] = useState('')
+    const [name, setName] = useState('')
+    const [icon, setIcon] = useState<Blob>()
+    const [iconPreview, setIconPreview] = useState('')
+    const [notice, setNotice] = useState('')
+    const fileRef = useRef<HTMLInputElement>(null)
 
     return (
         <>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text variant="h2">絵文字パック ({packs.length}/30)</Text>
-                <Button disabled={packs.length >= 30} onClick={() => props.navigate('/new')}>
+                <Text variant="h2">絵文字パック ({props.packs.length}/30)</Text>
+                <Button
+                    disabled={props.packs.length >= 30}
+                    onClick={() => {
+                        setId(String(Math.floor(Date.now() / 1000)))
+                        setName('')
+                        setIcon(undefined)
+                        setIconPreview('')
+                        setNotice('')
+                        setCreating(true)
+                    }}
+                >
                     新規作成
                 </Button>
             </div>
-            {packs.length === 0 && <Text variant="caption">まだパックがありません</Text>}
-            {packs.map((pack) => (
-                <div key={pack.id} style={{ cursor: 'pointer' }}>
-                    <EmojipackCard
-                        pack={pack}
-                        onClick={() => props.navigate(`/edit/${pack.id}`)}
-                        action={<Text variant="caption">{pack.count} 個</Text>}
-                    />
-                </div>
-            ))}
-        </>
-    )
-}
-
-const PackCreate = (props: { navigate: (to: string) => void }) => {
-    const [id, setId] = useState('')
-    const [name, setName] = useState('')
-    const [notice, setNotice] = useState('')
-
-    return (
-        <>
-            <Text variant="h2">絵文字パックを作成</Text>
-            <TextField autofocus value={id} placeholder="ID (a-z 0-9 _)" onChange={(e) => setId(e.target.value)} />
-            <Text variant="caption">ID はパックの URL に入り、後から変更できません</Text>
-            <TextField value={name} placeholder="パック名" onChange={(e) => setName(e.target.value)} />
-            {notice && <Text>{notice}</Text>}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: CssVar.space(2) }}>
-                <Button variant="text" onClick={() => props.navigate('/')}>
-                    キャンセル
-                </Button>
-                <Button
-                    disabled={id.length === 0 || name.length === 0}
-                    onClick={() =>
-                        api('/api/packs', json('POST', { id, name })).then(
-                            () => props.navigate(`/edit/${id}`),
-                            (e: Error) => setNotice(e.message)
-                        )
-                    }
-                >
-                    作成
-                </Button>
+            {props.packs.length === 0 && <Text variant="caption">まだパックがありません</Text>}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: CssVar.space(3) }}>
+                {props.packs.map((pack) => (
+                    <div key={pack.id} style={{ cursor: 'pointer', minWidth: 0 }}>
+                        <EmojipackCard
+                            pack={pack}
+                            onClick={() => props.navigate(`/edit/${pack.id}`)}
+                            action={<Text variant="caption">{pack.count} 個</Text>}
+                        />
+                    </div>
+                ))}
             </div>
+
+            <OverlaySurface open={creating} onClose={() => setCreating(false)}>
+                <CenterDialog onBackdropClick={() => setCreating(false)}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: CssVar.space(3) }}>
+                        <Text variant="h3">絵文字パックを作成</Text>
+                        <div style={{ display: 'flex', gap: CssVar.space(3) }}>
+                            <div
+                                style={{
+                                    width: '96px',
+                                    height: '96px',
+                                    flexShrink: 0,
+                                    border: `1px dashed ${CssVar.divider}`,
+                                    borderRadius: CssVar.round(2),
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer',
+                                    overflow: 'hidden'
+                                }}
+                                onClick={() => fileRef.current?.click()}
+                            >
+                                {iconPreview ? <img src={iconPreview} alt="" width={96} height={96} /> : <Text variant="caption">アイコン</Text>}
+                            </div>
+                            <input
+                                ref={fileRef}
+                                type="file"
+                                accept="image/*"
+                                hidden
+                                onChange={async (e) => {
+                                    const file = e.target.files?.[0]
+                                    if (!file) return
+                                    const png = await toPng128(file)
+                                    setIcon(png)
+                                    setIconPreview(URL.createObjectURL(png))
+                                }}
+                            />
+                            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: CssVar.space(2) }}>
+                                <TextField autofocus value={name} placeholder="パック名" onChange={(e) => setName(e.target.value)} />
+                                <TextField value={id} placeholder="ID (a-z 0-9 _)" onChange={(e) => setId(e.target.value)} />
+                                <Text variant="caption">ID はパックの URL に入り、後から変更できません</Text>
+                            </div>
+                        </div>
+                        {notice && <Text>{notice}</Text>}
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: CssVar.space(2) }}>
+                            <Button variant="text" onClick={() => setCreating(false)}>
+                                キャンセル
+                            </Button>
+                            <Button
+                                disabled={id.length === 0 || name.length === 0}
+                                onClick={() =>
+                                    api('/api/packs', json('POST', { id, name }))
+                                        .then(() => icon && api(`/api/packs/${id}/icon`, { method: 'PUT', body: icon }))
+                                        .then(props.reloadPacks)
+                                        .then(
+                                            () => props.navigate(`/edit/${id}`),
+                                            (e: Error) => setNotice(e.message)
+                                        )
+                                }
+                            >
+                                作成
+                            </Button>
+                        </div>
+                    </div>
+                </CenterDialog>
+            </OverlaySurface>
         </>
     )
 }

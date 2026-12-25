@@ -10,6 +10,19 @@ const SHORTCODE = /^[a-z0-9_]{1,64}$/
 
 const CORS = { 'Access-Control-Allow-Origin': '*' }
 
+// PNG シグネチャと IHDR の幅・高さ
+const isPng128 = (body: ArrayBuffer) => {
+    const view = new DataView(body)
+    return (
+        body.byteLength >= 24 &&
+        body.byteLength <= MAX_IMAGE_BYTES &&
+        view.getUint32(0) === 0x89504e47 &&
+        view.getUint32(4) === 0x0d0a1a0a &&
+        view.getUint32(16) === 128 &&
+        view.getUint32(20) === 128
+    )
+}
+
 const error = (status: number, message: string) => Response.json({ message }, { status })
 
 export default {
@@ -108,19 +121,22 @@ export default {
             return new Response(null, { status: 204, headers: { 'Set-Cookie': 'sid=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax' } })
         }
 
-        // 公開物は R2 (emojis.worldfile.cc) に <ccid>/<pack>/emojis.json と <ccid>/<pack>/<shortcode>.png で置く
+        // 公開物は R2 (emojis.worldfile.cc) に <ccid>/<pack>/emojis.json と <ccid>/<pack>/<shortcode>.png で置く。
+        // アイコンは shortcode に使えない - を含む名前にして絵文字と衝突させない
+        const iconURL = (packId: string, icon: number, first?: { shortcode: string }) =>
+            icon ? `${env.PUBLIC_BASE}/${ccid}/${packId}/pack-icon.png?v=${icon}` : first ? imageURL(packId, first.shortcode) : ''
         const imageURL = (packId: string, shortcode: string) => `${env.PUBLIC_BASE}/${ccid}/${packId}/${shortcode}.png`
 
         const publish = async (packId: string) => {
-            const [pack, emojis] = await db.batch<{ name: string } & { shortcode: string }>([
-                db.prepare('SELECT name FROM pack WHERE owner = ? AND id = ?').bind(ccid, packId),
+            const [pack, emojis] = await db.batch<{ name: string; icon: number } & { shortcode: string }>([
+                db.prepare('SELECT name, icon FROM pack WHERE owner = ? AND id = ?').bind(ccid, packId),
                 db.prepare('SELECT shortcode FROM emoji WHERE owner = ? AND pack_id = ? ORDER BY rowid').bind(ccid, packId)
             ])
             await env.BUCKET.put(
                 `${ccid}/${packId}/emojis.json`,
                 JSON.stringify({
                     name: pack.results[0].name,
-                    iconURL: emojis.results[0] ? imageURL(packId, emojis.results[0].shortcode) : '',
+                    iconURL: iconURL(packId, pack.results[0].icon, emojis.results[0]),
                     emojis: emojis.results.map((e) => ({ shortcode: e.shortcode, imageURL: imageURL(packId, e.shortcode) }))
                 }),
                 { httpMetadata: { contentType: 'application/json' } }
@@ -129,10 +145,10 @@ export default {
 
         if (path === '/api/packs') {
             if (method === 'GET') {
-                const [packs, previews] = await db.batch<{ id: string; name: string; count: number } & { pack_id: string; shortcode: string }>([
+                const [packs, previews] = await db.batch<{ id: string; name: string; icon: number; count: number } & { pack_id: string; shortcode: string }>([
                     db
                         .prepare(
-                            'SELECT id, name, (SELECT COUNT(*) FROM emoji WHERE owner = pack.owner AND pack_id = pack.id) AS count FROM pack WHERE owner = ? ORDER BY rowid'
+                            'SELECT id, name, icon, (SELECT COUNT(*) FROM emoji WHERE owner = pack.owner AND pack_id = pack.id) AS count FROM pack WHERE owner = ? ORDER BY rowid'
                         )
                         .bind(ccid),
                     db
@@ -148,7 +164,7 @@ export default {
                         const emojis = previews.results
                             .filter((e) => e.pack_id === p.id)
                             .map((e) => ({ shortcode: e.shortcode, imageURL: imageURL(p.id, e.shortcode) }))
-                        return { id: p.id, name: p.name, count: p.count, iconURL: emojis[0]?.imageURL ?? '', emojis }
+                        return { id: p.id, name: p.name, count: p.count, iconURL: iconURL(p.id, p.icon, emojis[0]), emojis }
                     })
                 )
             }
@@ -166,12 +182,22 @@ export default {
             }
         }
 
-        const packRoute = path.match(/^\/api\/packs\/([^/]+)(?:\/emojis\/([^/]+))?$/)
+        const packRoute = path.match(/^\/api\/packs\/([^/]+)(?:\/(icon)|\/emojis\/([^/]+))?$/)
         if (!packRoute) return error(404, 'not found')
         const packId = packRoute[1]
-        const shortcode = packRoute[2]
-        const pack = await db.prepare('SELECT name FROM pack WHERE owner = ? AND id = ?').bind(ccid, packId).first<{ name: string }>()
+        const shortcode = packRoute[3]
+        const pack = await db.prepare('SELECT name, icon FROM pack WHERE owner = ? AND id = ?').bind(ccid, packId).first<{ name: string; icon: number }>()
         if (!pack) return error(404, 'not found')
+
+        if (packRoute[2]) {
+            if (method !== 'PUT') return error(405, 'method not allowed')
+            const body = await request.arrayBuffer()
+            if (!isPng128(body)) return error(400, '128x128 の PNG だけアップロードできます')
+            await env.BUCKET.put(`${ccid}/${packId}/pack-icon.png`, body, { httpMetadata: { contentType: 'image/png' } })
+            await db.prepare('UPDATE pack SET icon = ? WHERE owner = ? AND id = ?').bind(now, ccid, packId).run()
+            await publish(packId)
+            return new Response(null, { status: 204 })
+        }
 
         if (shortcode === undefined) {
             if (method === 'GET') {
@@ -183,6 +209,7 @@ export default {
                     id: packId,
                     name: pack.name,
                     url: `${env.PUBLIC_BASE}/${ccid}/${packId}/emojis.json`,
+                    iconURL: iconURL(packId, pack.icon, results[0]),
                     emojis: results.map((e) => ({ shortcode: e.shortcode, imageURL: imageURL(packId, e.shortcode) }))
                 })
             }
@@ -195,7 +222,7 @@ export default {
             }
             if (method === 'DELETE') {
                 const { results } = await db.prepare('SELECT shortcode FROM emoji WHERE owner = ? AND pack_id = ?').bind(ccid, packId).all<{ shortcode: string }>()
-                const keys = [`${ccid}/${packId}/emojis.json`, ...results.map((e) => `${ccid}/${packId}/${e.shortcode}.png`)]
+                const keys = [`${ccid}/${packId}/emojis.json`, `${ccid}/${packId}/pack-icon.png`, ...results.map((e) => `${ccid}/${packId}/${e.shortcode}.png`)]
                 // R2 の一括削除は 1 回 1000 キーまで
                 for (let i = 0; i < keys.length; i += 1000) await env.BUCKET.delete(keys.slice(i, i + 1000))
                 await db.batch([
@@ -212,17 +239,7 @@ export default {
         if (method === 'PUT') {
             if (!SHORTCODE.test(shortcode)) return error(400, 'shortcode は a-z 0-9 _ の 1〜64 文字で指定してください')
             const body = await request.arrayBuffer()
-            if (body.byteLength > MAX_IMAGE_BYTES) return error(400, '画像が大きすぎます')
-            const view = new DataView(body)
-            // PNG シグネチャと IHDR の幅・高さ
-            if (
-                body.byteLength < 24 ||
-                view.getUint32(0) !== 0x89504e47 ||
-                view.getUint32(4) !== 0x0d0a1a0a ||
-                view.getUint32(16) !== 128 ||
-                view.getUint32(20) !== 128
-            )
-                return error(400, '128x128 の PNG だけアップロードできます')
+            if (!isPng128(body)) return error(400, '128x128 の PNG だけアップロードできます')
             const { meta } = await db
                 .prepare(
                     'INSERT INTO emoji (owner, pack_id, shortcode) SELECT ?, ?, ? WHERE (SELECT COUNT(*) FROM emoji WHERE owner = ? AND pack_id = ?) < ? ON CONFLICT DO NOTHING'

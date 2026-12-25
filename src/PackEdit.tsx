@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, CenterDialog, Confirm, CopyButton, CssVar, Divider, OverlaySurface, Text, TextArea, TextField } from '@concrnt/ui'
-import { api, json, type Emoji, type Pack } from './api.ts'
+import { api, json, toPng128, type Emoji, type Pack } from './api.ts'
 
 const FONTS = ['sans-serif', 'serif', 'monospace', 'cursive']
 
-export const PackEdit = (props: { id: string; navigate: (to: string) => void }) => {
+export const PackEdit = (props: { id: string; navigate: (to: string) => void; reloadPacks: () => Promise<void> }) => {
     const [pack, setPack] = useState<Pack>()
     const [name, setName] = useState('')
     const [notice, setNotice] = useState('')
@@ -19,16 +19,18 @@ export const PackEdit = (props: { id: string; navigate: (to: string) => void }) 
     const [textShortcode, setTextShortcode] = useState('')
     const canvasRef = useRef<HTMLCanvasElement>(null)
     const fileRef = useRef<HTMLInputElement>(null)
+    const iconRef = useRef<HTMLInputElement>(null)
 
     const packPath = `/api/packs/${props.id}`
 
+    const reloadPacks = props.reloadPacks
     const reload = useCallback(
         () =>
-            api<Pack>(packPath).then((p) => {
+            Promise.all([api<Pack>(packPath), reloadPacks()]).then(([p]) => {
                 setPack(p)
                 setName(p.name)
             }),
-        [packPath]
+        [packPath, reloadPacks]
     )
 
     useEffect(() => {
@@ -63,18 +65,12 @@ export const PackEdit = (props: { id: string; navigate: (to: string) => void }) 
         for (const [i, file] of files.entries()) {
             setNotice(`アップロード中 ${i + 1}/${files.length}`)
             try {
-                const bitmap = await createImageBitmap(file)
-                const canvas = new OffscreenCanvas(128, 128)
-                const scale = Math.min(128 / bitmap.width, 128 / bitmap.height)
-                const w = bitmap.width * scale
-                const h = bitmap.height * scale
-                canvas.getContext('2d')!.drawImage(bitmap, (128 - w) / 2, (128 - h) / 2, w, h)
                 const shortcode = file.name
                     .replace(/\.[^.]*$/, '')
                     .toLowerCase()
                     .replace(/[^a-z0-9_]/g, '_')
                     .slice(0, 64)
-                await upload(shortcode, await canvas.convertToBlob({ type: 'image/png' }))
+                await upload(shortcode, await toPng128(file))
             } catch (e) {
                 failed.push(`${file.name}: ${(e as Error).message}`)
             }
@@ -105,10 +101,35 @@ export const PackEdit = (props: { id: string; navigate: (to: string) => void }) 
                 void addFiles([...e.dataTransfer.files])
             }}
         >
-            <div style={{ display: 'flex', alignItems: 'center', gap: CssVar.space(2) }}>
-                <Button variant="text" style={{ flexShrink: 0 }} onClick={() => props.navigate('/')}>
-                    ← 一覧
-                </Button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: CssVar.space(3) }}>
+                <div
+                    title="アイコンを変更"
+                    style={{
+                        width: '64px',
+                        height: '64px',
+                        flexShrink: 0,
+                        border: `1px dashed ${CssVar.divider}`,
+                        borderRadius: CssVar.round(2),
+                        cursor: 'pointer',
+                        overflow: 'hidden'
+                    }}
+                    onClick={() => iconRef.current?.click()}
+                >
+                    {pack.iconURL && <img src={pack.iconURL} alt="" width={64} height={64} />}
+                </div>
+                <input
+                    ref={iconRef}
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    onChange={(e) => {
+                        const file = e.target.files?.[0]
+                        if (!file) return
+                        toPng128(file)
+                            .then((png) => api(`${packPath}/icon`, { method: 'PUT', body: png }))
+                            .then(reload, (err: Error) => setNotice(err.message))
+                    }}
+                />
                 <TextField
                     value={name}
                     placeholder="パック名"
@@ -265,7 +286,11 @@ export const PackEdit = (props: { id: string; navigate: (to: string) => void }) 
                 description="絵文字の画像もすべて削除されます"
                 confirmText="削除"
                 cancelText="キャンセル"
-                onConfirm={() => void api(packPath, { method: 'DELETE' }).then(() => props.navigate('/'))}
+                onConfirm={() =>
+                    void api(packPath, { method: 'DELETE' })
+                        .then(reloadPacks)
+                        .then(() => props.navigate('/'))
+                }
             />
         </div>
     )
