@@ -79,6 +79,13 @@ export const PackEdit = (props: { id: string; navigate: (to: string) => void; re
         await reload()
     }
 
+    const uploadIcon = (file: File | undefined) => {
+        if (!file) return
+        toPng128(file)
+            .then((png) => api(`${packPath}/icon`, { method: 'PUT', body: png }))
+            .then(reload, (e: Error) => setNotice(e.message))
+    }
+
     if (!pack) return null
 
     return (
@@ -114,21 +121,22 @@ export const PackEdit = (props: { id: string; navigate: (to: string) => void; re
                         overflow: 'hidden'
                     }}
                     onClick={() => iconRef.current?.click()}
+                    onDrop={(e) => {
+                        e.preventDefault()
+                        // 画面全体のドロップ (絵文字の追加) に流さない
+                        e.stopPropagation()
+                        setDragging(false)
+                        uploadIcon(e.dataTransfer.files[0])
+                    }}
                 >
-                    {pack.iconURL && <img src={pack.iconURL} alt="" width={64} height={64} />}
+                    <img src={pack.iconURL} alt="" width={64} height={64} />
                 </div>
                 <input
                     ref={iconRef}
                     type="file"
                     accept="image/*"
                     hidden
-                    onChange={(e) => {
-                        const file = e.target.files?.[0]
-                        if (!file) return
-                        toPng128(file)
-                            .then((png) => api(`${packPath}/icon`, { method: 'PUT', body: png }))
-                            .then(reload, (err: Error) => setNotice(err.message))
-                    }}
+                    onChange={(e) => uploadIcon(e.target.files?.[0])}
                 />
                 <TextField
                     value={name}

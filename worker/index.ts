@@ -124,7 +124,11 @@ export default {
         // 公開物は R2 (emojis.worldfile.cc) に <ccid>/<pack>/emojis.json と <ccid>/<pack>/<shortcode>.png で置く。
         // アイコンは shortcode に使えない - を含む名前にして絵文字と衝突させない
         const iconURL = (packId: string, icon: number, first?: { shortcode: string }) =>
-            icon ? `${env.PUBLIC_BASE}/${ccid}/${packId}/pack-icon.png?v=${icon}` : first ? imageURL(packId, first.shortcode) : ''
+            icon
+                ? `${env.PUBLIC_BASE}/${ccid}/${packId}/pack-icon.png?v=${icon}`
+                : first
+                  ? imageURL(packId, first.shortcode)
+                  : `${url.origin}/pack-icon.svg`
         const imageURL = (packId: string, shortcode: string) => `${env.PUBLIC_BASE}/${ccid}/${packId}/${shortcode}.png`
 
         const publish = async (packId: string) => {

@@ -66,13 +66,7 @@ export default function App() {
                                     key={pack.id}
                                     dense
                                     onClick={() => navigate(`/edit/${pack.id}`)}
-                                    icon={
-                                        pack.iconURL ? (
-                                            <img src={pack.iconURL} alt="" width={20} height={20} />
-                                        ) : (
-                                            <div style={{ width: '20px', height: '20px' }} />
-                                        )
-                                    }
+                                    icon={<img src={pack.iconURL} alt="" width={20} height={20} />}
                                 >
                                     <span style={{ fontWeight: editing === pack.id ? 700 : 400 }}>{pack.name}</span>
                                 </ListItem>
@@ -185,6 +179,13 @@ const PackList = (props: { packs: PackSummary[]; navigate: (to: string) => void;
     const [notice, setNotice] = useState('')
     const fileRef = useRef<HTMLInputElement>(null)
 
+    const pickIcon = async (file: File | undefined) => {
+        if (!file) return
+        const png = await toPng128(file)
+        setIcon(png)
+        setIconPreview(URL.createObjectURL(png))
+    }
+
     return (
         <>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -235,6 +236,11 @@ const PackList = (props: { packs: PackSummary[]; navigate: (to: string) => void;
                                     overflow: 'hidden'
                                 }}
                                 onClick={() => fileRef.current?.click()}
+                                onDragOver={(e) => e.preventDefault()}
+                                onDrop={(e) => {
+                                    e.preventDefault()
+                                    void pickIcon(e.dataTransfer.files[0])
+                                }}
                             >
                                 {iconPreview ? <img src={iconPreview} alt="" width={96} height={96} /> : <Text variant="caption">アイコン</Text>}
                             </div>
@@ -243,13 +249,7 @@ const PackList = (props: { packs: PackSummary[]; navigate: (to: string) => void;
                                 type="file"
                                 accept="image/*"
                                 hidden
-                                onChange={async (e) => {
-                                    const file = e.target.files?.[0]
-                                    if (!file) return
-                                    const png = await toPng128(file)
-                                    setIcon(png)
-                                    setIconPreview(URL.createObjectURL(png))
-                                }}
+                                onChange={(e) => void pickIcon(e.target.files?.[0])}
                             />
                             <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: CssVar.space(2) }}>
                                 <Text variant="caption">パック名</Text>
