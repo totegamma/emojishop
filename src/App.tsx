@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import { runLogin, type LoginStartResponse } from '@concrnt/auth-client/browser'
 import { Avatar, Button, CenterDialog, CssVar, EmojipackCard, OverlaySurface, Popover, TextField, useAnchor } from '@concrnt/ui'
-import { ChevronsUpDown, ImagePlus, LayoutGrid, LogOut, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronsUpDown, ImagePlus, LayoutGrid, LogOut, Plus } from 'lucide-react'
 import { api, json, toPng128, type Pack } from './api.ts'
 import { CopyUrl } from './CopyUrl.tsx'
 import { PackEdit } from './PackEdit.tsx'
-import { btn, dialog, dialogTitle, error, icon, label, title } from './style.ts'
+import { btn, dialogTitle, error, icon, label } from './style.ts'
 
 interface User {
     ccid: string
@@ -46,40 +46,27 @@ export default function App() {
     const editing = path.startsWith('/edit/') ? path.slice('/edit/'.length) : undefined
 
     return (
-        <div style={{ display: 'flex', minHeight: '100dvh' }}>
-            <div
-                style={{
-                    width: '240px',
-                    flexShrink: 0,
-                    height: '100dvh',
-                    position: 'sticky',
-                    top: 0,
-                    boxSizing: 'border-box',
-                    padding: '12px',
-                    background: 'var(--sidebar)',
-                    borderRight: `1px solid ${CssVar.divider}`,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '12px'
-                }}
-            >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', height: '36px', padding: '0 8px', fontSize: '16px', fontWeight: 700 }}>
+        <div className="app">
+            {/* スマホ幅では上部のバーになる (index.css) */}
+            <div className="sidebar" data-editing={editing === undefined ? undefined : ''}>
+                <div className="brand">
                     <img src="/favicon.svg" alt="" width={20} height={20} />
                     emojishop
                 </div>
                 {user && (
                     <>
-                        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                        <div className="nav">
                             <button className="row" aria-current={editing ? undefined : 'page'} onClick={() => navigate('/')}>
                                 <div style={{ width: '20px', display: 'flex', justifyContent: 'center' }}>
-                                    <LayoutGrid {...icon} />
+                                    <LayoutGrid {...icon} className="wide-only" />
+                                    <ChevronLeft {...icon} size={20} className="narrow-only" />
                                 </div>
                                 <span>絵文字パック</span>
                             </button>
                             {packs.map((pack) => (
                                 <button
                                     key={pack.id}
-                                    className="row"
+                                    className="row pack"
                                     aria-current={editing === pack.id ? 'page' : undefined}
                                     onClick={() => navigate(`/edit/${pack.id}`)}
                                 >
@@ -88,7 +75,7 @@ export default function App() {
                                 </button>
                             ))}
                         </div>
-                        <button className="row" style={{ height: '44px', anchorName: userMenuAnchor }} onClick={() => setUserMenuOpen(true)}>
+                        <button className="row user" title="アカウント" style={{ anchorName: userMenuAnchor }} onClick={() => setUserMenuOpen(true)}>
                             <div style={{ width: '28px', height: '28px', borderRadius: '50%', overflow: 'hidden' }}>
                                 <Avatar ccid={user.ccid} src={user.picture ?? undefined} style={{ width: '28px', height: '28px' }} />
                             </div>
@@ -99,7 +86,7 @@ export default function App() {
                             open={userMenuOpen}
                             onClose={() => setUserMenuOpen(false)}
                             anchor={userMenuAnchor}
-                            style={{ width: '216px', boxSizing: 'border-box', borderRadius: '12px', boxShadow: '0 8px 24px rgb(0 0 0 / 0.06)' }}
+                            style={{ left: 'auto', right: 'anchor(right)', width: '216px', boxSizing: 'border-box', borderRadius: '12px', boxShadow: '0 8px 24px rgb(0 0 0 / 0.06)' }}
                         >
                             <button
                                 className="row"
@@ -116,7 +103,7 @@ export default function App() {
                     </>
                 )}
             </div>
-            <div style={{ flex: 1, minWidth: 0, padding: '32px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+            <div className="content">
                 {!user ? (
                     <Login onLogin={() => api<User>('/api/me').then(setUser)} />
                 ) : editing ? (
@@ -166,7 +153,7 @@ const Login = (props: { onLogin: () => void }) => {
     if (waiting)
         return (
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '16px', textAlign: 'center' }}>
-                <h1 style={title}>Concrnt アプリで承認</h1>
+                <h1 className="title">Concrnt アプリで承認</h1>
                 <p style={{ ...label, maxWidth: '360px' }}>アプリが開かなかった場合は、別の端末の Concrnt アプリでこの QR コードを読み取ってください。</p>
                 <img src={waiting.qr} alt="QR" width={256} height={256} style={{ border: `1px solid ${CssVar.divider}`, borderRadius: '12px' }} />
                 <p style={{ fontSize: '32px', lineHeight: 1.25 }}>{waiting.displayCode}</p>
@@ -214,8 +201,8 @@ const PackList = (props: { packs: Pack[]; navigate: (to: string) => void; reload
 
     return (
         <>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <h1 style={title}>絵文字パック</h1>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
+                <h1 className="title">絵文字パック</h1>
                 <Button
                     style={btn}
                     disabled={props.packs.length >= 30}
@@ -233,7 +220,7 @@ const PackList = (props: { packs: Pack[]; navigate: (to: string) => void; reload
                 </Button>
             </div>
             {props.packs.length === 0 && <p style={{ color: 'var(--text-muted)' }}>まだパックがありません</p>}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '12px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))', gap: '12px' }}>
                 {props.packs.map((pack) => (
                     <div key={pack.id} style={{ cursor: 'pointer', minWidth: 0 }}>
                         <EmojipackCard
@@ -247,7 +234,7 @@ const PackList = (props: { packs: Pack[]; navigate: (to: string) => void; reload
 
             <OverlaySurface open={creating} onClose={() => setCreating(false)}>
                 <CenterDialog onBackdropClick={() => setCreating(false)}>
-                    <div style={dialog}>
+                    <div className="dialog">
                         <h2 style={dialogTitle}>絵文字パックを作成</h2>
                         <div style={{ display: 'flex', gap: '16px' }}>
                             <div

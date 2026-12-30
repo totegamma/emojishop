@@ -3,7 +3,7 @@ import { Button, CenterDialog, CssVar, IconButton, OverlaySurface, Popover, Text
 import { Ellipsis, Pencil, Trash2, Type, Upload } from 'lucide-react'
 import { api, json, toPng128, type Emoji, type Pack } from './api.ts'
 import { CopyUrl } from './CopyUrl.tsx'
-import { btn, dialog, dialogTitle, error, icon, label, title } from './style.ts'
+import { btn, dialogTitle, error, icon, label } from './style.ts'
 
 // index.html の Google Fonts と揃える
 const FONTS = [
@@ -135,11 +135,11 @@ export const PackEdit = (props: { id: string; navigate: (to: string) => void; re
             }}
         >
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                <div className="packhead">
                     <div
                         className="sheet"
                         title="アイコンを変更"
-                        style={{ width: '64px', height: '64px', flexShrink: 0, cursor: 'pointer', overflow: 'hidden' }}
+                        style={{ flexShrink: 0, cursor: 'pointer', overflow: 'hidden' }}
                         onClick={() => iconRef.current?.click()}
                         onDrop={(e) => {
                             e.preventDefault()
@@ -149,7 +149,7 @@ export const PackEdit = (props: { id: string; navigate: (to: string) => void; re
                             uploadIcon(e.dataTransfer.files[0])
                         }}
                     >
-                        <img src={pack.iconURL} alt="" width={64} height={64} style={{ display: 'block' }} />
+                        <img src={pack.iconURL} alt="" />
                     </div>
                     <input ref={iconRef} type="file" accept="image/*" hidden onChange={(e) => uploadIcon(e.target.files?.[0])} />
                     {renaming ? (
@@ -171,7 +171,7 @@ export const PackEdit = (props: { id: string; navigate: (to: string) => void; re
                         />
                     ) : (
                         <>
-                            <h1 style={{ ...title, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{pack.name}</h1>
+                            <h1 className="title" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{pack.name}</h1>
                             <IconButton title="名前を変更" style={{ color: 'var(--text-muted)', flexShrink: 0 }} onClick={() => setRenaming(true)}>
                                 <Pencil {...icon} />
                             </IconButton>
@@ -205,15 +205,16 @@ export const PackEdit = (props: { id: string; navigate: (to: string) => void; re
                     </Popover>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <p
-                        className="mono"
-                        style={{ minWidth: 0, fontSize: '13px', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                    >
-                        {pack.url}
-                    </p>
-                    <CopyUrl url={pack.url} />
-                    <div style={{ flex: 1 }} />
+                <div className="toolbar">
+                    <div className="url">
+                        <p
+                            className="mono"
+                            style={{ minWidth: 0, fontSize: '13px', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                        >
+                            {pack.url}
+                        </p>
+                        <CopyUrl url={pack.url} />
+                    </div>
                     <Button style={btn} onClick={() => fileRef.current?.click()}>
                         <Upload {...icon} />
                         アップロード
@@ -255,12 +256,22 @@ export const PackEdit = (props: { id: string; navigate: (to: string) => void; re
             {pack.emojis.length === 0 ? (
                 <div
                     className="sheet"
-                    style={{ flex: 1, minHeight: '240px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}
+                    style={{
+                        flex: 1,
+                        minHeight: '240px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: 'var(--text-muted)',
+                        cursor: 'pointer'
+                    }}
+                    onClick={() => fileRef.current?.click()}
                 >
-                    画像をドロップして追加
+                    <span className="wide-only">画像をドロップして追加</span>
+                    <span className="narrow-only">タップして画像を追加</span>
                 </div>
             ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(88px, 1fr))', gap: '16px 8px' }}>
+                <div className="tiles">
                     {pack.emojis.map((emoji) => (
                         <button
                             key={emoji.shortcode}
@@ -281,7 +292,7 @@ export const PackEdit = (props: { id: string; navigate: (to: string) => void; re
 
             <OverlaySurface open={composing} onClose={() => setComposing(false)}>
                 <CenterDialog onBackdropClick={() => setComposing(false)}>
-                    <div style={dialog}>
+                    <div className="dialog">
                         <h2 style={dialogTitle}>組み文字を作成</h2>
                         <div style={{ display: 'flex', gap: '16px' }}>
                             <canvas ref={canvasRef} className="sheet" width={128} height={128} style={{ width: '128px', height: '128px', flexShrink: 0 }} />
@@ -340,7 +351,7 @@ export const PackEdit = (props: { id: string; navigate: (to: string) => void; re
             <OverlaySurface open={selected !== undefined} onClose={() => setSelected(undefined)}>
                 {selected && (
                     <CenterDialog onBackdropClick={() => setSelected(undefined)}>
-                        <div style={dialog}>
+                        <div className="dialog">
                             <div style={{ display: 'flex', gap: '16px' }}>
                                 <div className="sheet" style={{ width: '128px', height: '128px', flexShrink: 0, overflow: 'hidden' }}>
                                     <img src={selected.imageURL} alt="" width={128} height={128} style={{ display: 'block' }} />
@@ -352,7 +363,7 @@ export const PackEdit = (props: { id: string; navigate: (to: string) => void; re
                                     </div>
                                 </div>
                             </div>
-                            <div style={{ display: 'flex', gap: '8px' }}>
+                            <div className="actions" style={{ display: 'flex', gap: '8px' }}>
                                 <Button
                                     style={{ ...btn, color: 'var(--negative)' }}
                                     variant="text"
@@ -397,7 +408,7 @@ export const PackEdit = (props: { id: string; navigate: (to: string) => void; re
 
             <OverlaySurface open={confirmDelete} onClose={() => setConfirmDelete(false)}>
                 <CenterDialog onBackdropClick={() => setConfirmDelete(false)}>
-                    <div style={dialog}>
+                    <div className="dialog">
                         <h2 style={dialogTitle}>「{pack.name}」を削除</h2>
                         <p style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>
                             絵文字の画像もすべて削除され、パックの URL は使えなくなります。元には戻せません。
